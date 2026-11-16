@@ -57,3 +57,8 @@ dkms.conf
 .venv/
 __pycache__/
 *.pyc
+
+# Local capture and runtime artifacts
+captures/
+*.log
+server-demo.err
