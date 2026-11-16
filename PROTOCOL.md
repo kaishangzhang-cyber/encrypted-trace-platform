@@ -41,7 +41,6 @@
 | `0x01` | 请求格式错误 | ASCII `BAD_REQUEST` |
 | `0x02` | 站点不存在 | ASCII `SITE_NOT_FOUND` |
 | `0x03` | 页面不存在 | ASCII `PAGE_NOT_FOUND` |
-| ` control` | 占位 | 占位 |
 | `0x04` | 请求切换站点 | ASCII `SITE_MISMATCH` |
 | `0x05` | 页面超过正文上限 | ASCII `PAGE_TOO_LARGE` |
 | `0x06` | 文件读取等服务器内部错误 | ASCII `INTERNAL_ERROR` |

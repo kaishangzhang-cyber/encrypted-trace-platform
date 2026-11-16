@@ -64,4 +64,3 @@ try:
     else: raise AssertionError('send buffer did not reach backpressure')
 finally: a.close(); b.close()
 print('PASS: fragmented reads, coalesced frames, EOF, truncation, invalid lengths, receive timeout, 1 MiB binary send, send backpressure timeout')
-
