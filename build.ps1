@@ -27,3 +27,6 @@ if ($LASTEXITCODE -ne 0) { Write-Error "client build failed"; exit 1 }
 Write-Host "build OK -> trace_server.exe, test_client.exe"
 Write-Host "run: .\trace_server.exe --once  (terminal 1)"
 Write-Host "     .\test_client.exe          (terminal 2)"
+
+& gcc $flags src/trace_io.c src/trace_logger.c src/traffic_gen.c -o traffic_gen.exe -lws2_32
+if ($LASTEXITCODE -ne 0) { throw 'traffic_gen build failed' }

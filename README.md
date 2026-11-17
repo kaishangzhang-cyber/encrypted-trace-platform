@@ -32,8 +32,8 @@ Protocol details are in PROTOCOL.md.
 Build on Windows with MinGW:
 
 ```powershell
-gcc -std=c11 -Wall -Wextra -Werror src/trace_io.c src/trace_server.c -o trace_server.exe -lws2_32
-gcc -std=c11 -Wall -Wextra -Werror src/trace_io.c src/test_client.c -o test_client.exe -lws2_32
+gcc -std=c11 -Wall -Wextra -Werror src/trace_io.c src/trace_logger.c src/trace_server.c -o trace_server.exe -lws2_32
+gcc -std=c11 -Wall -Wextra -Werror src/trace_io.c src/trace_logger.c src/test_client.c -o test_client.exe -lws2_32
 ```
 
 Run in terminal 1:
@@ -48,11 +48,53 @@ Run in terminal 2:
 ./test_client.exe
 ```
 
-The server listens only on 127.0.0.1:19090. The client sends `GET site_01 0`,
-checks status 0 and compares all 27 body bytes against the fixed test content
-`Hello from site_01 page_0!\n`. Expected output begins with `PASS`.
-Use `./trace_server.exe --once` to exit after one connection; otherwise stop
-with Ctrl+C. Connections are served sequentially in this D1 demo.
-This fixture recognizes only the exact fixed request; other requests receive
-BAD_REQUEST. Full site/page routing, file-backed pages and the formal browser
-are D2 work. TraceLogger is not yet connected.
+The server listens on 127.0.0.1:19090 and serves manifest-backed page files.
+The minimal client requests site_01 page 0 and verifies its 2048-byte body.
+Use --once to exit after one connection. Connections are served sequentially.
+TraceLogger records each complete frame; a single request/response produces
+two rows per endpoint. Demo CSVs are overwritten on each run/connection.
+
+## D2 site repository
+
+Five deterministic synthetic sites (23 HTML pages) are in `site_repo/`.
+`site_repo/manifest.csv` lists page paths, exact body sizes and browsing delay ranges.
+See `site_repo/README.md` for field definitions and integration rules.
+Validate with `python scripts/generate_sites.py --check`.
+The server now loads the manifest and serves all 23 page files.
+
+## D2 multi-page traffic generator
+
+Build with `./build.ps1`, start `./trace_server.exe`, then run:
+
+```powershell
+./traffic_gen.exe site_04 42 traffic_trace.csv
+```
+
+Arguments: site ID, optional unsigned 32-bit seed (default 1), optional CSV output
+(default traffic_trace.csv; overwritten each run). Run from the project root.
+One connection browses every page of the selected site in ascending page-ID order.
+Each received page is compared byte-for-byte with the local fixture. Between pages,
+the client waits a seeded pseudorandom number of milliseconds within the manifest
+range. PAGE and WAIT output provides the replay plan. A specified 32-bit LCG makes
+the requested waits reproducible, including seed 0. Actual timestamps and network
+arrival intervals vary with OS scheduling and are not byte-identical across runs.
+There is no extra wait before the first request or after the last response.
+Only complete successful I/O is logged; N pages produce 2N client trace rows.
+The sequential server currently overwrites server_trace.csv for each new connection;
+use the generator's distinct output filename to preserve each client browse trace.
+Test with `python tests/test_traffic_gen.py` (starts its own server on port 19090).
+
+## D2 full browsing / CSV audit
+
+Run `python tests/test_browse_csv.py` after building. It starts a fresh --once
+server for each site, browses all pages with seed 42 and saves per-site client
+and server CSVs plus logs under captures/d2_validation/. Existing root server
+sample files are restored afterwards. Port 19090 must be available.
+
+Verified: 5 sites, 23 pages; 46 rows per endpoint, 92 total. Every response is
+compared byte-for-byte with its page file. Both CSVs are checked against the
+manifest for site label, direction, payload size (response = body + 1), unique
+connection ID within each fresh server run, consecutive sequence and nonnegative,
+nondecreasing timestamps. Timestamps are local to each endpoint and are not
+required to match. summary.json records the result for each site.
+This is a D2 integration check, not the D4 repeated-operation testing campaign.

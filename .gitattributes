@@ -1,0 +1,3 @@
+# Fixture sizes are protocol inputs; preserve LF bytes on Windows checkouts.
+site_repo/** -text
+scripts/*.py text eol=lf

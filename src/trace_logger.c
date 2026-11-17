@@ -18,10 +18,10 @@ static void lg_lock_get(lg_lock *m){ EnterCriticalSection(m); }
 static void lg_lock_rel(lg_lock *m){ LeaveCriticalSection(m); }
 static void lg_lock_free(lg_lock *m){ DeleteCriticalSection(m); }
 static long long lg_now_ns(void){
-    static LARGE_INTEGER freq={0};
-    if(!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    LARGE_INTEGER freq;
+    QueryPerformanceFrequency(&freq);
     LARGE_INTEGER c; QueryPerformanceCounter(&c);
-    return (long long)(c.QuadPart*1000000000LL/freq.QuadPart);
+    return (long long)((c.QuadPart/freq.QuadPart)*1000000000LL + (long long)((long double)(c.QuadPart%freq.QuadPart)*1000000000.0L/freq.QuadPart));
 }
 #else
 #include <pthread.h>
@@ -50,14 +50,16 @@ struct trace_logger {
 
 trace_logger_t *trace_logger_open(const char *csv_path, unsigned conn_id, const char *site_id){
     trace_logger_t *lg;
-    if(!csv_path) return NULL;
+    long long started=lg_now_ns();
+    if(!csv_path || strlen(csv_path)+sizeof(".diag.log")>260) return NULL;
     lg=(trace_logger_t *)calloc(1,sizeof(*lg));
     if(!lg) return NULL;
     lg_lock_init(&lg->mtx);
     lg->fp=fopen(csv_path,"w");
     if(!lg->fp){ lg_lock_free(&lg->mtx); free(lg); return NULL; }
-    fputs("ts_ns,conn_id,site_id,direction,size,seq\n",lg->fp);
-    fflush(lg->fp);
+    if(fputs("ts_ns,conn_id,site_id,direction,size,seq\n",lg->fp)<0 || fflush(lg->fp)!=0){
+        fclose(lg->fp); lg_lock_free(&lg->mtx); free(lg); return NULL;
+    }
     {
         size_t n=strlen(csv_path);
         if(n>=sizeof(lg->diag_path)) n=sizeof(lg->diag_path)-1;
@@ -65,11 +67,12 @@ trace_logger_t *trace_logger_open(const char *csv_path, unsigned conn_id, const 
         strcpy(lg->diag_path+n,".diag.log");
     }
     lg->diag=fopen(lg->diag_path,"a");
+    if(!lg->diag){ fclose(lg->fp); lg_lock_free(&lg->mtx); free(lg); return NULL; }
     lg->conn_id=conn_id;
     if(!site_id || !site_id[0]) site_id="unknown";
     strncpy(lg->site,site_id,sizeof(lg->site)-1);
     lg->seq=0;
-    lg->t0=lg_now_ns();
+    lg->t0=started;
     return lg;
 }
 
@@ -87,8 +90,10 @@ int trace_logger_record(trace_logger_t *lg, char direction, unsigned long long s
     if(direction!='U' && direction!='D') return -2;
     lg_lock_get(&lg->mtx);
     ts=lg_now_ns()-lg->t0;
+    if(fprintf(lg->fp,"%lld,%u,%s,%c,%llu,%u\n",ts,lg->conn_id,lg->site,direction,size,lg->seq+1)<0 || fflush(lg->fp)!=0){
+        lg_lock_rel(&lg->mtx); return -3;
+    }
     lg->seq++;
-    fprintf(lg->fp,"%lld,%u,%s,%c,%llu,%u\n",ts,lg->conn_id,lg->site,direction,size,lg->seq);
     lg_lock_rel(&lg->mtx);
     return 0;
 }
