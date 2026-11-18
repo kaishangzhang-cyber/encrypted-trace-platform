@@ -50,7 +50,7 @@ Run in terminal 2:
 
 The server listens on 127.0.0.1:19090 and serves manifest-backed page files.
 The minimal client requests site_01 page 0 and verifies its 2048-byte body.
-Use --once to exit after one connection. Connections are served sequentially.
+Use --once to exit after one connection. Normal mode handles each connection in its own worker thread.
 TraceLogger records each complete frame; a single request/response produces
 two rows per endpoint. Demo CSVs are overwritten on each run/connection.
 
@@ -80,8 +80,10 @@ the requested waits reproducible, including seed 0. Actual timestamps and networ
 arrival intervals vary with OS scheduling and are not byte-identical across runs.
 There is no extra wait before the first request or after the last response.
 Only complete successful I/O is logged; N pages produce 2N client trace rows.
-The sequential server currently overwrites server_trace.csv for each new connection;
-use the generator's distinct output filename to preserve each client browse trace.
+Normal mode writes server_trace_<conn_id>.csv per connection. IDs restart with
+each server run, which may overwrite same-numbered logs. Use distinct client
+output filenames for simultaneous generators. The --once mode still writes
+server_trace.csv for the existing audit script.
 Test with `python tests/test_traffic_gen.py` (starts its own server on port 19090).
 
 ## D2 full browsing / CSV audit
@@ -98,3 +100,7 @@ connection ID within each fresh server run, consecutive sequence and nonnegative
 nondecreasing timestamps. Timestamps are local to each endpoint and are not
 required to match. summary.json records the result for each site.
 This is a D2 integration check, not the D4 repeated-operation testing campaign.
+
+Run `python tests/test_concurrent_server.py` after building to verify that a
+second client can retrieve pages while the first remains connected and that
+both server traces contain only their respective connection data.

@@ -62,3 +62,4 @@ __pycache__/
 captures/
 *.log
 server-demo.err
+server_trace_*.csv
