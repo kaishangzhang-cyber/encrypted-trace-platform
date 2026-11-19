@@ -1,0 +1,32 @@
+SITE site_01 page=0 bytes=2048
+SITE site_01 page=1 bytes=3072
+SITE site_01 page=2 bytes=4096
+SITE site_02 page=0 bytes=8192
+SITE site_02 page=1 bytes=16384
+SITE site_02 page=2 bytes=12288
+SITE site_02 page=3 bytes=24576
+SITE site_02 page=4 bytes=10240
+SITE site_03 page=0 bytes=32768
+SITE site_03 page=1 bytes=196608
+SITE site_03 page=2 bytes=262144
+SITE site_03 page=3 bytes=131072
+SITE site_04 page=0 bytes=1024
+SITE site_04 page=1 bytes=1536
+SITE site_04 page=2 bytes=2048
+SITE site_04 page=3 bytes=1024
+SITE site_04 page=4 bytes=3072
+SITE site_04 page=5 bytes=1536
+SITE site_04 page=6 bytes=2048
+SITE site_04 page=7 bytes=1024
+SITE site_05 page=0 bytes=4096
+SITE site_05 page=1 bytes=65536
+SITE site_05 page=2 bytes=524288
+READY 127.0.0.1:19090 (manifest-backed pages)
+Received complete request: 13 bytes
+Sent complete response: 32769 bytes
+Received complete request: 13 bytes
+Sent complete response: 196609 bytes
+Received complete request: 13 bytes
+Sent complete response: 262145 bytes
+Received complete request: 13 bytes
+Sent complete response: 131073 bytes
