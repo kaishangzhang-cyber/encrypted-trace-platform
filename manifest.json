@@ -1,0 +1,39 @@
+{
+ "runs_per_site": 20,
+ "collected_at": "2026-11-19 18:05:13",
+ "sites": {
+  "site_01": {
+   "connections": 20,
+   "pages_per_conn": 3,
+   "rows": 120,
+   "body_bytes_total": 9216
+  },
+  "site_02": {
+   "connections": 20,
+   "pages_per_conn": 5,
+   "rows": 200,
+   "body_bytes_total": 71680
+  },
+  "site_03": {
+   "connections": 20,
+   "pages_per_conn": 4,
+   "rows": 160,
+   "body_bytes_total": 622592
+  },
+  "site_04": {
+   "connections": 20,
+   "pages_per_conn": 8,
+   "rows": 320,
+   "body_bytes_total": 13312
+  },
+  "site_05": {
+   "connections": 20,
+   "pages_per_conn": 3,
+   "rows": 120,
+   "body_bytes_total": 593920
+  }
+ },
+ "total_connections": 100,
+ "total_rows": 920,
+ "elapsed_s": 210.7
+}

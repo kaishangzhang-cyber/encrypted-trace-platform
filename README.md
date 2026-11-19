@@ -1,106 +1,49 @@
-# encrypted-trace-platform
+# 正式 trace 数据集（成员 B）
 
-## Reliable TCP frame I/O (D1)
+带站点标签的合成流量元数据数据集，由 `scripts/collect_dataset.py` 采集，
+`analyze.py` 离线出图与汇总。字段口径见计划书表 3 与 `PROTOCOL.md` §5。
 
-Implementation: `src/trace_io.h`, `src/trace_io.c`.
-After connect/accept call `trace_io_init(socket)` once; this enables nonblocking I/O.
-On Windows call WSAStartup before socket creation and WSACleanup at process exit.
-Use `send_frame(socket, data, length, TRACE_TIMEOUT_MS)` and
-`recv_frame(socket, &data, &length, TRACE_TIMEOUT_MS)` for application messages.
-Received data is binary, not NUL-terminated; free(data) after use.
-Only IO_OK represents a complete frame suitable for TraceLogger.
-IO_EOF at a frame boundary is a normal peer disconnect. Close the socket on
-all other frame failures; do not resume a partially consumed frame.
-The caller owns socket closure and diagnostic logging. Do not mix direct socket
-I/O or simultaneous writers with these functions on the same connection.
-The 30-second default is an inactivity timeout, reset by byte progress.
+## 目录结构
 
-Windows / MinGW validation (Python must match compiler architecture):
-
-```powershell
-gcc -std=c11 -Wall -Wextra -Werror -shared src/trace_io.c -o trace_io.dll -lws2_32
-python tests/test_trace_io.py
+```
+dataset/
+├── manifest.json            # 采集元信息：连接数、行数、逐站点统计、耗时
+├── site_01/                 # 每站点一个目录
+│   ├── conn_01.csv          # 客户端单连接 trace（分析使用单端）
+│   ├── ...
+│   ├── conn_20.csv
+│   ├── server_trace_1.csv   # 服务器端归档副本（备查，分析时排除）
+│   └── server_trace_*.csv.diag.log
+├── site_02/ ... site_05/
 ```
 
-Tests cover fragmented input, coalesced frames, boundary EOF, truncated frames,
-invalid lengths, receive timeout, 1 MiB binary output and send backpressure timeout.
-The source also includes a POSIX implementation; this has not been run on Linux.
-Protocol details are in PROTOCOL.md.
+## 字段定义（CSV 表头）
 
-## D1 fixed-content demo
+| 字段 | 类型 | 含义与口径 |
+| --- | --- | --- |
+| ts_ns | int64 | 相对本端连接建立时刻的纳秒单调时间戳 |
+| conn_id | int | 连接编号，本端本次运行内唯一 |
+| site_id | string | 站点标签，site_01–site_05 |
+| direction | char | U = 客户端到服务器；D = 服务器到客户端（客户端视角） |
+| size | int | 分帧后应用层载荷字节数（不含 4 字节长度前缀；响应含 1 字节状态码） |
+| seq | int | 连接内完整帧事件序号，从 1 开始，请求/响应共用递增序列 |
 
-Build on Windows with MinGW:
+## 规模
 
-```powershell
-gcc -std=c11 -Wall -Wextra -Werror src/trace_io.c src/trace_logger.c src/trace_server.c -o trace_server.exe -lws2_32
-gcc -std=c11 -Wall -Wextra -Werror src/trace_io.c src/trace_logger.c src/test_client.c -o test_client.exe -lws2_32
-```
+5 站点 × 20 连接 = 100 连接、920 行；每连接行数 = 2 × 该站点页数。
+请求 size 恒为 13；成功响应 size = manifest 正文字节 + 1。
 
-Run in terminal 1:
-
-```powershell
-./trace_server.exe
-```
-
-Run in terminal 2:
+## 复现与分析
 
 ```powershell
-./test_client.exe
+python scripts/collect_dataset.py 20   # 重新采集（默认 20 次/站点）
+python analyze.py dataset             # 出图 + feature_summary.csv / connection_summary.csv
 ```
 
-The server listens on 127.0.0.1:19090 and serves manifest-backed page files.
-The minimal client requests site_01 page 0 and verifies its 2048-byte body.
-Use --once to exit after one connection. Normal mode handles each connection in its own worker thread.
-TraceLogger records each complete frame; a single request/response produces
-two rows per endpoint. Demo CSVs are overwritten on each run/connection.
+分析只取客户端单端数据；服务器端归档副本（`server_trace_*`）不参与统计，避免重复计数。
 
-## D2 site repository
+## 边界说明
 
-Five deterministic synthetic sites (23 HTML pages) are in `site_repo/`.
-`site_repo/manifest.csv` lists page paths, exact body sizes and browsing delay ranges.
-See `site_repo/README.md` for field definitions and integration rules.
-Validate with `python scripts/generate_sites.py --check`.
-The server now loads the manifest and serves all 23 page files.
-
-## D2 multi-page traffic generator
-
-Build with `./build.ps1`, start `./trace_server.exe`, then run:
-
-```powershell
-./traffic_gen.exe site_04 42 traffic_trace.csv
-```
-
-Arguments: site ID, optional unsigned 32-bit seed (default 1), optional CSV output
-(default traffic_trace.csv; overwritten each run). Run from the project root.
-One connection browses every page of the selected site in ascending page-ID order.
-Each received page is compared byte-for-byte with the local fixture. Between pages,
-the client waits a seeded pseudorandom number of milliseconds within the manifest
-range. PAGE and WAIT output provides the replay plan. A specified 32-bit LCG makes
-the requested waits reproducible, including seed 0. Actual timestamps and network
-arrival intervals vary with OS scheduling and are not byte-identical across runs.
-There is no extra wait before the first request or after the last response.
-Only complete successful I/O is logged; N pages produce 2N client trace rows.
-Normal mode writes server_trace_<conn_id>.csv per connection. IDs restart with
-each server run, which may overwrite same-numbered logs. Use distinct client
-output filenames for simultaneous generators. The --once mode still writes
-server_trace.csv for the existing audit script.
-Test with `python tests/test_traffic_gen.py` (starts its own server on port 19090).
-
-## D2 full browsing / CSV audit
-
-Run `python tests/test_browse_csv.py` after building. It starts a fresh --once
-server for each site, browses all pages with seed 42 and saves per-site client
-and server CSVs plus logs under captures/d2_validation/. Existing root server
-sample files are restored afterwards. Port 19090 must be available.
-
-Verified: 5 sites, 23 pages; 46 rows per endpoint, 92 total. Every response is
-compared byte-for-byte with its page file. Both CSVs are checked against the
-manifest for site label, direction, payload size (response = body + 1), unique
-connection ID within each fresh server run, consecutive sequence and nonnegative,
-nondecreasing timestamps. Timestamps are local to each endpoint and are not
-required to match. summary.json records the result for each site.
-This is a D2 integration check, not the D4 repeated-operation testing campaign.
-
-Run `python tests/test_concurrent_server.py` after building to verify that a
-second client can retrieve pages while the first remains connected and that
-both server traces contain only their respective connection data.
+- 数据为受控合成流量，不对应真实网站，不含 HTTP/TLS 实现；
+- `size` 是应用层分帧后的载荷字节，不解释为真实 TLS 记录或网络层报文大小；
+- 客户端与服务器 `ts_ns` 是两条独立时间轴，不做跨端相减。
