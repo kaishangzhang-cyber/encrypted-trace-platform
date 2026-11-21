@@ -28,12 +28,13 @@ import matplotlib.pyplot as plt
 
 # ---- locate input -----------------------------------------------------------
 arg = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("client_trace.csv")
+if not arg.exists():
+    sys.exit(f"input not found: {arg}")
 if arg.is_dir():
     # Per-connection CSVs may sit directly in the dir or one level down
     # (dataset/<site>/conn_xx.csv). Server-side archived copies are excluded
     # to avoid double counting (PROTOCOL.md §5).
-    csv_files = sorted(p for p in arg.rglob("*.csv")
-                        if p.is_file() and not p.name.startswith("server_trace_"))
+    csv_files = sorted(p for p in arg.rglob("conn_*.csv") if p.is_file())
     if not csv_files:
         sys.exit(f"no CSV files under {arg}")
     frames = []
@@ -42,8 +43,10 @@ if arg.is_dir():
         part["conn_id"] = idx
         frames.append(part)
     df = pd.concat(frames, ignore_index=True)
-else:
+elif arg.suffix.lower() == ".csv":
     df = pd.read_csv(arg)
+else:
+    sys.exit(f"unsupported input '{arg}': expected a dataset directory or a .csv trace")
 
 OUT = Path("charts")
 OUT.mkdir(exist_ok=True)

@@ -1,0 +1,4 @@
+# Python dependencies for analyze.py (feature statistics & charts)
+# Install:  pip install -r requirements.txt
+pandas>=2.0
+matplotlib>=3.7

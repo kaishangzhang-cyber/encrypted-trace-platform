@@ -28,14 +28,21 @@ Write-Host "build OK"
 
 # 2. 采集正式数据集（5 站点 × N 次）
 $runs = if ($args.Count -ge 1) { $args[0] } else { 20 }
-python scripts/collect_dataset.py $runs
+$runRoot = Join-Path $root ("captures/run-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$datasetPath = Join-Path $runRoot "dataset"
+python scripts/collect_dataset.py $runs $datasetPath
 if ($LASTEXITCODE -ne 0) { Write-Error "dataset collection failed"; exit 1 }
 
 # 3. 特征统计与对比图（读取 dataset/，产物落 charts/ 与汇总 CSV）
-python analyze.py dataset
-if ($LASTEXITCODE -ne 0) { Write-Error "analysis failed"; exit 1 }
+Push-Location $runRoot
+try {
+    python (Join-Path $root 'analyze.py') $datasetPath
+    if ($LASTEXITCODE -ne 0) { Write-Error "analysis failed"; exit 1 }
+} finally {
+    Pop-Location
+}
 
 Write-Host "`n=== done ==="
-Write-Host "dataset : dataset/ (manifest.json 记录次数与统计)"
+Write-Host "output  : $runRoot"
 Write-Host "charts  : charts/01..04 *.png"
 Write-Host "tables  : feature_summary.csv, connection_summary.csv"

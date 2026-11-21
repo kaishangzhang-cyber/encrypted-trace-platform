@@ -6,7 +6,7 @@ archived under dataset/<site_id>/conn_<nn>.csv and audited against the manifest
 (direction alternation, seq, sizes, monotonic timestamps). dataset/manifest.json
 records counts and per-site statistics for the analysis stage.
 
-Usage (project root):  python scripts/collect_dataset.py [runs_per_site]
+Usage: python scripts/collect_dataset.py [runs_per_site] [new_output_directory]
 Default runs_per_site = 20.
 """
 import csv
@@ -18,7 +18,6 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATASET = ROOT / "dataset"
 FIELDS = ["ts_ns", "conn_id", "site_id", "direction", "size", "seq"]
 REQUEST_SIZE = 13
 PORT = 19090
@@ -69,40 +68,36 @@ def wait_ready(proc, log_path, timeout=8):
 
 def main():
     runs_per_site = int(sys.argv[1]) if len(sys.argv) > 1 else 20
-    if DATASET.exists():
-        shutil.rmtree(DATASET)
-    DATASET.mkdir(parents=True)
+    if runs_per_site < 1:
+        raise ValueError("runs_per_site must be positive")
+    dataset = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else ROOT / "captures" / time.strftime("collection-%Y%m%d-%H%M%S")
+    dataset.mkdir(parents=True, exist_ok=False)
 
     summary = {"runs_per_site": runs_per_site, "collected_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                "sites": {}, "total_connections": 0, "total_rows": 0}
     started = time.monotonic()
 
     for site in sorted(PAGES):
-        site_dir = DATASET / site
+        site_dir = dataset / site
         site_dir.mkdir()
+        shutil.copytree(ROOT / "site_repo", site_dir / "site_repo")
         pages = PAGES[site]
         rows_total = 0
         # persistent server for the whole site; distinct client CSV names per conn
-        log = (DATASET / f"{site}_server.log").open("w")
+        log = (dataset / f"{site}_server.log").open("w")
         proc = subprocess.Popen([str(ROOT / "trace_server.exe")],
-                                cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
-        wait_ready(proc, DATASET / f"{site}_server.log")
+                                cwd=site_dir, stdout=log, stderr=subprocess.STDOUT)
         try:
+            wait_ready(proc, dataset / f"{site}_server.log")
             for run in range(1, runs_per_site + 1):
                 out = site_dir / f"conn_{run:02d}.csv"
                 seed = 10_000 + run
                 r = subprocess.run(
                     [str(ROOT / "traffic_gen.exe"), site, str(seed), str(out)],
-                    cwd=ROOT, capture_output=True, text=True, timeout=60)
+                    cwd=site_dir, capture_output=True, text=True, timeout=60)
                 assert r.returncode == 0, f"{site} conn {run}: {r.stderr.strip()}"
                 n = audit_connection(out, site)
                 rows_total += n
-            # archive server-side traces produced during this site's campaign
-            for srv in sorted(ROOT.glob("server_trace_*.csv")):
-                shutil.copy2(srv, site_dir / srv.name)
-                diag = Path(str(srv) + ".diag.log")
-                if diag.exists():
-                    shutil.copy2(diag, site_dir / diag.name)
         finally:
             proc.terminate()
             proc.wait(timeout=5)
@@ -119,8 +114,8 @@ def main():
         print(f"{site}: {runs_per_site} connections, {rows_total} rows")
 
     summary["elapsed_s"] = round(time.monotonic() - started, 1)
-    (DATASET / "manifest.json").write_text(json.dumps(summary, indent=1))
-    print(f"\ndataset -> {DATASET}")
+    (dataset / "manifest.json").write_text(json.dumps(summary, indent=1))
+    print(f"\ndataset -> {dataset}")
     print(f"total: {summary['total_connections']} connections, {summary['total_rows']} rows, "
           f"{summary['elapsed_s']}s")
 

@@ -107,6 +107,11 @@ both server traces contain only their respective connection data.
 
 ## D4 formal dataset & feature analysis (member B)
 
+Install analysis dependencies with `python -m pip install -r requirements.txt`.
+The archived dataset lives in `dataset/`. `run_all.ps1` writes a separate
+dataset, charts and tables under `captures/run-<timestamp>/` so it preserves
+the archived data and published analysis.
+
 Collect the labeled trace dataset (5 sites × 20 browsing connections) and run
 the feature statistics / comparison charts:
 
@@ -115,8 +120,7 @@ the feature statistics / comparison charts:
 powershell -ExecutionPolicy Bypass -File run_all.ps1
 
 # or step by step
-python scripts/collect_dataset.py 20   # dataset/<site>/conn_xx.csv + manifest.json
-python analyze.py dataset            # charts/01..04 *.png + feature_summary.csv
+python analyze.py dataset            # analyze the archived formal dataset
 ```
 
 `analyze.py` accepts a single CSV or a dataset directory. Per PROTOCOL.md §5 it
@@ -139,7 +143,8 @@ TC5 timing sanity (first frame U, alternating, monotonic timestamps, no IAT
 spike), TC6 abnormal input (unknown site, missing page, mid-connection drop,
 oversize frame; server stays up and drops are logged to `.diag.log`), TC7 clean
 directory reproduction. Evidence is written to `captures/d4_b_campaign/summary.json`;
-the written-up ledger is `docs/test_ledger_b.md`. Member A's TC1–TC4 ledger is
+the written-up ledger is `docs/test_ledger_b.md`; the contributed run summary is
+`docs/d4_b_summary.json`. Member A's TC1–TC4 ledger is
 `docs/test_ledger.md`.
 ## 实验结果查看器
 

@@ -1,0 +1,75 @@
+{
+ "runs": [
+  {
+   "tc": "TC5",
+   "run": 1,
+   "ok": true,
+   "detail": "site_01 1 conn, 3 pages, IAT median 1.42 ms",
+   "evidence": "6 rows; first=U; alternating; monotonic; no spike"
+  },
+  {
+   "tc": "TC5",
+   "run": 2,
+   "ok": true,
+   "detail": "site_02 1 conn, 5 pages, IAT median 7.25 ms",
+   "evidence": "10 rows; first=U; alternating; monotonic; no spike"
+  },
+  {
+   "tc": "TC5",
+   "run": 3,
+   "ok": true,
+   "detail": "site_03 1 conn, 4 pages, IAT median 7.96 ms",
+   "evidence": "8 rows; first=U; alternating; monotonic; no spike"
+  },
+  {
+   "tc": "TC5",
+   "run": 4,
+   "ok": true,
+   "detail": "site_04 1 conn, 8 pages, IAT median 1.67 ms",
+   "evidence": "16 rows; first=U; alternating; monotonic; no spike"
+  },
+  {
+   "tc": "TC5",
+   "run": 5,
+   "ok": true,
+   "detail": "site_05 1 conn, 3 pages, IAT median 11.01 ms",
+   "evidence": "6 rows; first=U; alternating; monotonic; no spike"
+  },
+  {
+   "tc": "TC6",
+   "run": 1,
+   "ok": true,
+   "detail": "unknown site -> SITE_NOT_FOUND, session recovers",
+   "evidence": "4 trace rows; error body + real page byte-exact"
+  },
+  {
+   "tc": "TC6",
+   "run": 2,
+   "ok": true,
+   "detail": "non-existent page -> PAGE_NOT_FOUND, session recovers",
+   "evidence": "4 trace rows; error body + real page byte-exact"
+  },
+  {
+   "tc": "TC6",
+   "run": 3,
+   "ok": true,
+   "detail": "mid-connection drop x2; persistent server still serves",
+   "evidence": "fresh browse 16 rows; 3 diag side log(s)"
+  },
+  {
+   "tc": "TC6",
+   "run": 4,
+   "ok": true,
+   "detail": "oversize frame length -> connection closed, binary healthy",
+   "evidence": "fresh once server serves site_01 byte-exact"
+  },
+  {
+   "tc": "TC7",
+   "run": 1,
+   "ok": true,
+   "detail": "clean-dir reproduction: site_03 full browse",
+   "evidence": "8 rows; byte-exact against local fixtures; core link up"
+  }
+ ],
+ "elapsed_s": 17.6
+}
