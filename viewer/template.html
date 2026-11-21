@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流量实验结果查看器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4f5;color:#152e37;font:16px/1.55 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:36px 22px}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(26px,5vw,42px)}h2{font-size:21px}header{margin-bottom:25px}.muted{color:#46616a}section{background:white;border:1px solid #ccdce0;border-radius:12px;padding:20px;margin-bottom:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.controls{display:flex;flex-wrap:wrap;gap:20px;align-items:center}select{font:inherit;padding:6px;border:1px solid #80979d;border-radius:6px;background:white;color:inherit}label{display:inline-flex;gap:8px;align-items:center}.bar{height:12px;background:#e4eeef;border-radius:8px;overflow:hidden;margin:4px 0 12px}.bar span{display:block;height:100%;background:#06766d}.bar.alt span{background:#385995}table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}td,th{padding:7px;border-bottom:1px solid #dae5e8}caption{text-align:left;margin:8px 0}summary{cursor:pointer;font-weight:bold}details label{margin-top:10px}@media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:20px 12px}}
+button{font:inherit;padding:8px 14px;background:#06766d;color:white;border:0;border-radius:6px;cursor:pointer}button:disabled{opacity:.65;cursor:default}.verdict{font-weight:bold;margin-top:12px}.correct{color:#146844}.incorrect{color:#963122}
+</style>
+<main>
+<header><h1>流量实验结果查看器</h1><p class="muted" id="overview"></p><p>选择两个站点，比较本地模拟浏览留下的应用层记录。</p></header>
+<section aria-labelledby="blind-title">
+<h2 id="blind-title">盲测演示</h2>
+<p id="blind-summary"></p>
+<p class="muted">模型只看完整连接的帧数、平均响应载荷和帧间隔中位数。站点标签在预测后才用于判分。</p>
+<div class="controls" id="blind-controls">
+<label>匿名样本 <select id="blind-sample"></select></label>
+<button type="button" id="reveal">揭晓答案</button>
+</div>
+<div id="blind-features" style="margin-top:12px"></div>
+<p class="verdict" id="blind-verdict" aria-live="polite"></p>
+<p class="muted">结论仅适用于这五个模拟站点和本次划分，不代表真实 HTTPS 网站识别率。</p>
+</section>
+<section class="controls" aria-label="对比设置">
+<label>站点 A <select id="a"></select></label>
+<label>站点 B <select id="b"></select></label>
+<label>比较指标 <select id="metric"><option value="size">平均响应载荷</option><option value="gap">帧间隔中位数</option></select></label>
+</section>
+<section><h2 id="chart-title"></h2><div id="chart" aria-live="polite"></div><p class="muted" id="definition"></p></section>
+<div class="grid">
+<section><h2 id="title-a"></h2><p id="count-a"></p><details><summary>展开原始记录</summary><label>连接文件 <select id="capture-a"></select></label><div id="rows-a"></div></details></section>
+<section><h2 id="title-b"></h2><p id="count-b"></p><details><summary>展开原始记录</summary><label>连接文件 <select id="capture-b"></select></label><div id="rows-b"></div></details></section>
+</div>
+<p class="muted">数据来自客户端 CSV；每行是一条应用层帧。U 为请求，D 为响应。此实验未部署 TLS。</p>
+<noscript>需要启用 JavaScript 才能对比站点。</noscript>
+</main>
+<script type="application/json" id="data">__TRACE_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const {sites: data, blind} = JSON.parse($("data").textContent);
+const sites = Object.keys(data);
+const sides = ["a", "b"];
+const number = new Intl.NumberFormat("zh-CN", {maximumFractionDigits: 3});
+const options = (id, keys) => $(id).replaceChildren(...keys.map(key => new Option(key, key)));
+if (blind) {
+  $("blind-summary").textContent = `${blind.training} 条训练连接 · ${blind.total} 条盲测连接 · 猜对 ${blind.correct} 条（${number.format(100 * blind.correct / blind.total)}%）`;
+  options("blind-sample", blind.examples.map(row => row[0]));
+  const selected = () => blind.examples.find(row => row[0] === $("blind-sample").value);
+  function showExample() {
+    const [id, predicted, , [frames, size, gap]] = selected();
+    $("blind-features").textContent = `${id}：${frames} 帧 · 平均响应 ${number.format(size)} KiB · 间隔中位数 ${number.format(gap)} ms。模型猜测：${predicted}`;
+    $("blind-verdict").textContent = "";
+    $("blind-verdict").className = "verdict";
+    $("reveal").disabled = false;
+  }
+  $("blind-sample").addEventListener("change", showExample);
+  $("reveal").addEventListener("click", () => {
+    const [, predicted, actual] = selected();
+    const correct = predicted === actual;
+    $("blind-verdict").textContent = `${correct ? "猜对" : "猜错"}：实际站点是 ${actual}，模型猜的是 ${predicted}。`;
+    $("blind-verdict").className = "verdict " + (correct ? "correct" : "incorrect");
+    $("reveal").disabled = true;
+  });
+  showExample();
+} else {
+  $("blind-summary").textContent = "本批数据不满足盲测样本数要求，仍可在下方比较站点。";
+  $("blind-controls").hidden = true;
+  $("blind-controls").style.display = "none";
+}
+$("overview").textContent = `${sites.length} 个站点 · ${Object.values(data).reduce((n,s) => n + Object.keys(s.captures).length, 0)} 条连接 · ${Object.values(data).reduce((n,s) => n + s.frames, 0)} 条客户端记录`;
+function showRows(side) {
+  const file = $("capture-" + side).value;
+  const rows = data[$(side).value].captures[file];
+  const table = document.createElement("table");
+  table.createCaption().textContent = `${file} · ${rows.length} 帧`;
+  const heading = table.createTHead().insertRow();
+  for (const value of ["序号", "方向", "载荷 B", "时间 ns"]) {
+    const th = document.createElement("th");
+    th.scope = "col"; th.textContent = value; heading.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    for (const value of row) tr.insertCell().textContent = value;
+  }
+  $("rows-" + side).replaceChildren(table);
+}
+function showSite(side) {
+  const site = $(side).value;
+  const stats = data[site];
+  $("title-" + side).textContent = site;
+  $("count-" + side).textContent = `${Object.keys(stats.captures).length} 条连接 · ${stats.frames} 帧`;
+  options("capture-" + side, Object.keys(stats.captures));
+  showRows(side);
+}
+function chart() {
+  const metric = $("metric").value;
+  const size = metric === "size";
+  const unit = size ? "KiB" : "ms";
+  const max = Math.max(...sites.map(site => data[site][metric])) || 1;
+  $("chart-title").textContent = size ? "平均响应载荷（KiB）" : "帧间隔中位数（ms）";
+  $("definition").textContent = size ? "只统计 D 方向的载荷，含状态码，不含长度前缀。1 KiB = 1024 字节。" : "在同一连接内计算相邻两帧的间隔，再取所有间隔的中位数。";
+  $("chart").replaceChildren();
+  for (const side of sides) {
+    const site = $(side).value;
+    const value = data[site][metric];
+    const label = document.createElement("div");
+    label.textContent = `${side.toUpperCase()} · ${site}：${number.format(value)} ${unit}`;
+    const bar = document.createElement("div");
+    bar.className = side === "b" ? "bar alt" : "bar";
+    bar.setAttribute("aria-hidden", "true");
+    const fill = document.createElement("span");
+    fill.style.width = (100 * value / max) + "%";
+    bar.append(fill);
+    $("chart").append(label, bar);
+  }
+}
+for (const side of sides) {
+  options(side, sites);
+  $(side).value = (side === "a" ? "site_04" : "site_05");
+  if (!$(side).value) $(side).value = sites[sides.indexOf(side)];
+  $(side).addEventListener("change", () => { showSite(side); chart(); });
+  $("capture-" + side).addEventListener("change", () => showRows(side));
+  showSite(side);
+}
+$("metric").addEventListener("change", chart);
+chart();
+</script>
+</html>

@@ -141,3 +141,6 @@ oversize frame; server stays up and drops are logged to `.diag.log`), TC7 clean
 directory reproduction. Evidence is written to `captures/d4_b_campaign/summary.json`;
 the written-up ledger is `docs/test_ledger_b.md`. Member A's TC1–TC4 ledger is
 `docs/test_ledger.md`.
+## 实验结果查看器
+
+双击打开 `viewer/index.html`，可离线比较两个站点的平均响应载荷和帧间隔，并展开任一连接的客户端原始记录。当前页面内嵌了已归档的正式样本，无需安装依赖或启动服务器。重新采集后，在项目根目录运行 `python scripts/build_results_viewer.py` 更新页面；脚本优先读取 `dataset/site_*/conn_*.csv`，也兼容当前仓库根目录的样本布局。
